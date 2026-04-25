@@ -1,27 +1,32 @@
 # opencode-iterm-notify
 
 macOS native notifications for [opencode](https://opencode.ai) lifecycle events.
-Click a notification to jump back to the iTerm2 tab/session where opencode is
-running.
+When the click-aware `alerter` path is available from an iTerm2 session,
+clicking a notification can jump back to the matching iTerm2 tab/window where
+opencode is running.
 
 ## Features
 
 | Event | Notification |
 |---|---|
-| Session goes idle (task complete) | Title = session name, subtitle "Done" |
-| Permission requested for a tool | Persistent alert; click to focus tab |
-| AI asks the user a question | Persistent alert; click to focus tab |
-| Session error | Alert with error details |
+| Top-level session goes idle | Best effort after session lookup confirms the session is top-level; skipped while a tracked permission/question request for that session is pending; title = best available session title, message `Task complete`, subtitle `Done` |
+| Permission requested for a tool | Only for requests with displayable `title` or `permission` text. With `alerter`: long-lived clickable alert capped at 10 minutes; otherwise falls back to a standard notification |
+| AI asks the user a question | Only for asks with at least one non-empty question header. With `alerter`: long-lived clickable alert capped at 10 minutes; otherwise falls back to a standard notification |
+| Session error | Alert uses the provided error/message when present, otherwise the generic `Session error` fallback |
 
-The alert title shows the **opencode session title** (auto-summarized by
-opencode), so you can see at a glance which session needs attention.
+The alert title shows the best available **opencode session title**. When a
+`sessionID` is available, the plugin reuses a cached title for that session or
+fetches it from opencode. When there is no `sessionID`, it falls back to the
+generic `opencode` title.
 
 ## Requirements
 
-- **macOS 13+** (Ventura or later)
-- **iTerm2**
-- **[alerter](https://github.com/vjeantet/alerter)** — used for click-aware
-  persistent alerts. Without it, falls back to plain banner notifications.
+- **macOS** — tested on macOS 13+ (Ventura or later)
+- **Node.js 18+** — required for local development and verification
+- **iTerm2** — required for click-to-focus and dock-bounce behavior
+- **[alerter](https://github.com/vjeantet/alerter)** — enables click-aware,
+  long-lived alerts. Without it, notifications still fall back to standard
+  macOS notifications.
 
   ```bash
   brew install vjeantet/tap/alerter
@@ -41,6 +46,9 @@ Add to `~/.config/opencode/opencode.jsonc`:
 
 opencode will clone and load it on next launch. No additional install step
 required — the built `dist/` is shipped with the repo.
+
+That Git URL tracks the repository's default branch. If you want reproducible
+installs, pin a specific commit SHA today (or a tag once tags exist).
 
 ## How it works
 
@@ -65,26 +73,28 @@ matching `$ITERM_SESSION_ID` (captured at plugin load), then:
 1. Selects the matching tab (`tell theTab to select`)
 2. Brings its window forward (`set index of theWindow to 1`)
 
+That gets you back to the matching iTerm tab/window, but it does not promise
+exact pane activation inside the tab.
+
 The AppleScript uses a flag + `exit repeat` to break out of nested loops
 cleanly — directly returning from inside `tell ... end tell` inside `repeat`
 triggers spurious -1719 errors from iTerm2.
 
 ### Process accumulation
 
-Persistent alerts (permission/question with `--timeout 0`) keep an alerter
-process alive until clicked. The plugin caps any persistent alert at 600 seconds
-(10 minutes) and adds a watchdog kill at `timeout + 60s` to prevent processes
-from accumulating if you walk away.
+On the long-lived `alerter` path, the plugin best-effort caps alerts at 600
+seconds (10 minutes) and adds a watchdog kill after that window to reduce the
+chance of lingering processes if you walk away.
 
 ## Configuration
 
-No external config currently — defaults are baked in. Future versions may read
-`~/.config/opencode/opencode-iterm-notify.json` for overrides like custom
-sounds, alternate timeout caps, or disabling the iTerm2 dock-bounce.
+No external config currently — defaults are baked in. If a configuration
+surface is added later, it will be documented here.
 
 ## Sounds
 
-Default sounds (anything in `/System/Library/Sounds/` works):
+Default sound choices use common macOS system sound names (for example, names
+you would typically see under `/System/Library/Sounds/`):
 
 | Event | Sound |
 |---|---|
@@ -99,12 +109,16 @@ Default sounds (anything in `/System/Library/Sounds/` works):
 git clone https://github.com/nabeelio/opencode-iterm-notify.git
 cd opencode-iterm-notify
 npm install
-npm run build       # compile src/ → dist/
-npm run typecheck   # tsc --noEmit
+npm test
+npm run typecheck
+npm run verify
+npm pack --dry-run
 ```
 
 The built `dist/` is committed because opencode loads packages directly from
-git without running build steps.
+git without running build steps. `npm run verify` is the full project check
+(`npm run typecheck && npm test && npm run build`), and `npm pack --dry-run`
+confirms the published tarball includes the expected files.
 
 ## Acknowledgements
 

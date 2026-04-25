@@ -6,3 +6,4 @@ node_modules
 # Build artifacts: NOT ignored — we ship dist/ in git so opencode can load
 # the plugin without running a build step. If you switch to npm publishing
 # with prepare-on-install, add /dist here.
+.test-dist

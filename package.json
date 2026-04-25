@@ -18,9 +18,12 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc",
-    "typecheck": "tsc --noEmit",
-    "clean": "rm -rf dist"
+    "build": "tsc -p tsconfig.json",
+    "build:test": "tsc -p tsconfig.test.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run clean && npm run build && npm run build:test && node --test \".test-dist/test/*.test.js\"",
+    "verify": "npm run typecheck && npm test && npm run build",
+    "clean": "node --input-type=module -e \"import { rmSync } from 'node:fs'; for (const path of ['dist', '.test-dist']) rmSync(path, { recursive: true, force: true });\""
   },
   "keywords": [
     "opencode",
