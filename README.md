@@ -10,8 +10,8 @@ opencode is running.
 | Event | Notification |
 |---|---|
 | Top-level session goes idle | Best effort after session lookup confirms the session is top-level; skipped while a tracked permission/question request for that session is pending; title = best available session title, message `Task complete`, subtitle `Done` |
-| Permission requested for a tool | Only for requests with displayable `title` or `permission` text. With `alerter`: long-lived clickable alert capped at 10 minutes; otherwise falls back to a standard notification |
-| AI asks the user a question | Only for asks with at least one non-empty question header. With `alerter`: long-lived clickable alert capped at 10 minutes; otherwise falls back to a standard notification |
+| Permission requested for a tool | Only for requests with displayable `title` or `permission` text. With `alerter`: long-lived clickable alert using the configured timeout (default 600 seconds); otherwise falls back to a standard notification |
+| AI asks the user a question | Only for asks with at least one non-empty question header. With `alerter`: long-lived clickable alert using the configured timeout (default 600 seconds); otherwise falls back to a standard notification |
 | Session error | Alert uses the provided error/message when present, otherwise the generic `Session error` fallback |
 
 The alert title shows the best available **opencode session title**. When a
@@ -82,14 +82,52 @@ triggers spurious -1719 errors from iTerm2.
 
 ### Process accumulation
 
-On the long-lived `alerter` path, the plugin best-effort caps alerts at 600
-seconds (10 minutes) and adds a watchdog kill after that window to reduce the
-chance of lingering processes if you walk away.
+On the long-lived `alerter` path, the default alert timeout is 600 seconds (10
+minutes). The plugin also adds a watchdog kill after the configured timeout
+window to reduce the chance of lingering processes if you walk away.
 
 ## Configuration
 
-No external config currently — defaults are baked in. If a configuration
-surface is added later, it will be documented here.
+Optional config file: `~/.config/opencode/opencode-iterm-notify.jsonc`
+
+```jsonc
+{
+  "done": {
+    "sound": "Glass",
+    "timeoutSeconds": 8
+  },
+  "error": {
+    "sound": "Basso",
+    "timeoutSeconds": 30
+  },
+  "permission": {
+    "sound": "Funk",
+    "timeoutSeconds": 600
+  },
+  "question": {
+    "sound": "Hero",
+    "timeoutSeconds": 600
+  }
+}
+```
+
+Supported keys:
+
+- `defaults.soundEnabled`
+- Event blocks: `done`, `error`, `permission`, `question`
+- Per-event keys: `soundEnabled`, `sound`, `timeoutSeconds`
+
+Semantics:
+
+- File is optional.
+- Missing file, unreadable file, parse failures, and invalid fields keep built-in defaults.
+- `defaults.soundEnabled` sets sound on/off baseline for every event.
+- Per-event `soundEnabled` overrides global sound baseline for that event.
+- Per-event `sound` sets macOS sound name when sound is enabled.
+- Per-event `timeoutSeconds` must be positive number. It applies to the
+  `alerter` path; standard macOS notification fallback does not honor a custom
+  timeout.
+- Config is read once at startup. No hot reload.
 
 ## Sounds
 
@@ -116,9 +154,12 @@ npm pack --dry-run
 ```
 
 The built `dist/` is committed because opencode loads packages directly from
-git without running build steps. `npm run verify` is the full project check
-(`npm run typecheck && npm test && npm run build`), and `npm pack --dry-run`
-confirms the published tarball includes the expected files.
+git without running build steps. Runtime ships as bundled `dist/index.js`,
+while declaration files still emit into `dist/` for package consumers.
+
+`npm run verify` runs project verification (`npm run typecheck && npm test &&
+npm run build`). `npm pack --dry-run` should show packaged `dist/`, including
+bundled runtime entrypoint and emitted declaration files.
 
 ## Acknowledgements
 

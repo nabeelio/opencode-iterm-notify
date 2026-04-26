@@ -31,6 +31,37 @@ export interface NotifyOpts {
   timeout?: number
 }
 
+export type NotificationProfileName = "done" | "error" | "permission" | "question"
+
+export interface RawNotificationDefaultsConfig {
+  soundEnabled?: boolean
+}
+
+export interface RawNotificationProfileConfig {
+  soundEnabled?: boolean
+  sound?: string
+  timeoutSeconds?: number
+}
+
+export interface RawNotificationConfig {
+  defaults?: RawNotificationDefaultsConfig
+  done?: RawNotificationProfileConfig
+  error?: RawNotificationProfileConfig
+  permission?: RawNotificationProfileConfig
+  question?: RawNotificationProfileConfig
+}
+
+export interface ResolvedNotificationProfile {
+  timeoutSeconds: number
+  soundEnabled: boolean
+  sound?: string
+}
+
+export type ResolvedNotificationProfiles = Record<
+  NotificationProfileName,
+  ResolvedNotificationProfile
+>
+
 export interface SessionStatusEvent {
   type: "session.status"
   properties: { sessionID: string; status: { type: "busy" | "idle" } }
@@ -87,6 +118,7 @@ export interface Notifier {
 export interface PluginRuntimeDeps {
   fetchSession(sessionID: string): Promise<SessionRecord | null>
   notifier: Notifier
+  notificationProfiles?: ResolvedNotificationProfiles
 }
 
 function normalizeRequestID(value?: string): string | undefined {

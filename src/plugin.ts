@@ -1,10 +1,13 @@
+import { getDefaultNotificationProfiles } from "./config.js"
 import { createSessionState } from "./state.js"
 import {
   getPermissionRequestID,
   getQuestionRequestID,
   truncateTitle,
+  type NotifyOpts,
   type PermissionAskInput,
   type PluginRuntimeDeps,
+  type ResolvedNotificationProfile,
   type SessionRecord,
 } from "./types.js"
 
@@ -188,10 +191,25 @@ function hasQuestionHeader(event: NormalizedQuestionEvent): boolean {
   return event.questions?.[0]?.header !== undefined
 }
 
+function withNotificationProfile(
+  profile: ResolvedNotificationProfile,
+  notification: Omit<NotifyOpts, "sound" | "timeout">,
+): NotifyOpts {
+  return !profile.soundEnabled || profile.sound === undefined
+    ? { ...notification, timeout: profile.timeoutSeconds }
+    : {
+        ...notification,
+        sound: profile.sound,
+        timeout: profile.timeoutSeconds,
+      }
+}
+
 export function createPluginRuntime({
   fetchSession,
   notifier,
+  notificationProfiles,
 }: PluginRuntimeDeps) {
+  const profiles = notificationProfiles ?? getDefaultNotificationProfiles()
   const state = createSessionState()
   const idleStateBySession = new Map<string, IdleSessionState>()
   let nextIdleToken = 0
@@ -264,14 +282,14 @@ export function createPluginRuntime({
   ): Promise<void> => {
     if (duplicate) return
 
-    notifier.notify({
-      title: await titleFor(input.sessionID),
-      subtitle: "Needs permission",
-      message: input.title ?? input.permission ?? "command",
-      sound: "Funk",
-      group: "opencode-permission",
-      timeout: 0,
-    })
+    notifier.notify(
+      withNotificationProfile(profiles.permission, {
+        title: await titleFor(input.sessionID),
+        subtitle: "Needs permission",
+        message: input.title ?? input.permission ?? "command",
+        group: "opencode-permission",
+      }),
+    )
     notifier.bounceIterm()
   }
 
@@ -281,14 +299,14 @@ export function createPluginRuntime({
   ): Promise<void> => {
     if (duplicate) return
 
-    notifier.notify({
-      title: await titleFor(event.sessionID),
-      subtitle: "Has a question",
-      message: event.questions?.[0]?.header ?? "Question",
-      sound: "Hero",
-      group: "opencode-question",
-      timeout: 0,
-    })
+    notifier.notify(
+      withNotificationProfile(profiles.question, {
+        title: await titleFor(event.sessionID),
+        subtitle: "Has a question",
+        message: event.questions?.[0]?.header ?? "Question",
+        group: "opencode-question",
+      }),
+    )
     notifier.bounceIterm()
   }
 
@@ -348,14 +366,14 @@ export function createPluginRuntime({
           return
         }
 
-        notifier.notify({
-          title: formatTitle(session.title ?? state.titleFor(sessionEvent.sessionID)),
-          subtitle: "Done",
-          message: "Task complete",
-          sound: "Glass",
-          group: "opencode-done",
-          timeout: 8,
-        })
+        notifier.notify(
+          withNotificationProfile(profiles.done, {
+            title: formatTitle(session.title ?? state.titleFor(sessionEvent.sessionID)),
+            subtitle: "Done",
+            message: "Task complete",
+            group: "opencode-done",
+          }),
+        )
         notifier.bounceIterm()
         idleStateBySession.set(sessionEvent.sessionID, {
           phase: "notified",
@@ -378,14 +396,14 @@ export function createPluginRuntime({
           state.clearSession(sessionEvent.sessionID)
         }
 
-        notifier.notify({
-          title,
-          subtitle: "Error",
-          message: sessionEvent.message ?? sessionEvent.error ?? "Session error",
-          sound: "Basso",
-          group: "opencode-error",
-          timeout: 30,
-        })
+        notifier.notify(
+          withNotificationProfile(profiles.error, {
+            title,
+            subtitle: "Error",
+            message: sessionEvent.message ?? sessionEvent.error ?? "Session error",
+            group: "opencode-error",
+          }),
+        )
         notifier.bounceIterm()
         return
       }

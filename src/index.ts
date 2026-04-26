@@ -1,5 +1,6 @@
 import { createNotifier } from "./notify.js"
 import { createPluginRuntime } from "./plugin.js"
+import { loadRuntimeNotificationProfiles } from "./runtime-notification-profiles.js"
 import { fetchSessionRecord } from "./session.js"
 import type { OpencodeEvent, PermissionAskInput, PluginContext } from "./types.js"
 
@@ -11,9 +12,12 @@ const plugin = async ({ client }: PluginContext) => {
     }
   }
 
+  const notificationProfiles = await loadRuntimeNotificationProfiles()
+
   const runtime = createPluginRuntime({
     notifier: createNotifier(),
     fetchSession: (sessionID) => fetchSessionRecord(client, sessionID),
+    notificationProfiles,
   })
 
   return {

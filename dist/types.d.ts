@@ -29,6 +29,28 @@ export interface NotifyOpts {
     group?: string;
     timeout?: number;
 }
+export type NotificationProfileName = "done" | "error" | "permission" | "question";
+export interface RawNotificationDefaultsConfig {
+    soundEnabled?: boolean;
+}
+export interface RawNotificationProfileConfig {
+    soundEnabled?: boolean;
+    sound?: string;
+    timeoutSeconds?: number;
+}
+export interface RawNotificationConfig {
+    defaults?: RawNotificationDefaultsConfig;
+    done?: RawNotificationProfileConfig;
+    error?: RawNotificationProfileConfig;
+    permission?: RawNotificationProfileConfig;
+    question?: RawNotificationProfileConfig;
+}
+export interface ResolvedNotificationProfile {
+    timeoutSeconds: number;
+    soundEnabled: boolean;
+    sound?: string;
+}
+export type ResolvedNotificationProfiles = Record<NotificationProfileName, ResolvedNotificationProfile>;
 export interface SessionStatusEvent {
     type: "session.status";
     properties: {
@@ -87,6 +109,7 @@ export interface Notifier {
 export interface PluginRuntimeDeps {
     fetchSession(sessionID: string): Promise<SessionRecord | null>;
     notifier: Notifier;
+    notificationProfiles?: ResolvedNotificationProfiles;
 }
 export declare function getPermissionRequestID(source?: PermissionEvent["properties"] | PermissionAskInput): string | undefined;
 export declare function getQuestionRequestID(source?: QuestionEvent["properties"]): string | undefined;

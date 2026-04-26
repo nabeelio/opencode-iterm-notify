@@ -2,7 +2,8 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import { createPluginRuntime } from "../src/plugin.js"
-import type { NotifyOpts, SessionRecord } from "../src/types.js"
+import { loadRuntimeNotificationProfiles } from "../src/runtime-notification-profiles.js"
+import type { NotifyOpts, ResolvedNotificationProfiles, SessionRecord } from "../src/types.js"
 
 function createNotifierSpy() {
   const notifications: NotifyOpts[] = []
@@ -31,6 +32,53 @@ function deferred<T>() {
   })
   return { promise, resolve }
 }
+
+test("permission notifications use injected profile settings", async () => {
+  const spy = createNotifierSpy()
+  const notificationProfiles: ResolvedNotificationProfiles = {
+    done: { timeoutSeconds: 8, soundEnabled: true, sound: "Glass" },
+    error: { timeoutSeconds: 30, soundEnabled: true, sound: "Basso" },
+    permission: { timeoutSeconds: 42, soundEnabled: false, sound: "Funk" },
+    question: { timeoutSeconds: 600, soundEnabled: true, sound: "Hero" },
+  }
+  const runtime = createPluginRuntime({
+    notifier: spy.notifier,
+    fetchSession: async () => ({ title: "Alpha", parentID: null }),
+    notificationProfiles,
+  })
+
+  await runtime.handleEvent({
+    type: "permission.asked",
+    properties: { sessionID: "session-a", requestID: "perm-1", title: "Run tool" },
+  })
+
+  assert.deepEqual(spy.notifications.at(0), {
+    title: "Alpha",
+    subtitle: "Needs permission",
+    message: "Run tool",
+    group: "opencode-permission",
+    timeout: 42,
+  })
+})
+
+test("runtime profile loading falls back to defaults when config load throws", async () => {
+  const defaults: ResolvedNotificationProfiles = {
+    done: { timeoutSeconds: 8, soundEnabled: true, sound: "Glass" },
+    error: { timeoutSeconds: 30, soundEnabled: true, sound: "Basso" },
+    permission: { timeoutSeconds: 600, soundEnabled: true, sound: "Funk" },
+    question: { timeoutSeconds: 600, soundEnabled: true, sound: "Hero" },
+  }
+  const error = new Error("parser load failed")
+
+  const profiles = await loadRuntimeNotificationProfiles({
+    getDefaultNotificationProfiles: () => defaults,
+    loadNotificationProfiles: async () => {
+      throw error
+    },
+  })
+
+  assert.deepEqual(profiles, defaults)
+})
 
 test("does not emit Done when session lookup fails", async () => {
   const spy = createNotifierSpy()
